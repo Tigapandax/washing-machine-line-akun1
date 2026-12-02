@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 // The Funniest Thing Your Washing Machine Would Say: one short
 // first-person line from the machine, 1-280 characters, written to
@@ -34,9 +34,22 @@ if (line.startsWith(" ") || line.endsWith(" ")) {
 if (!/[.!?]$/.test(line)) {
   fail("line must end with terminal punctuation (. ! or ?)");
 }
+// The gate reads the file as UTF-8 text, so keep control characters and
+// doubled spaces out: both would only blur a punch that must land fast.
+if (/[\u0000-\u001F\u007F]/.test(line)) {
+  fail("line must not contain control characters");
+}
+if (line.includes("  ")) fail("line must not contain double spaces");
 
 mkdirSync("/output", { recursive: true });
 writeFileSync("/output/entry.txt", line, "utf8");
+
+// Read the entry back and prove the bytes on disk are the line validated
+// above, so a silent write fault can never ship a different entry.
+const written = readFileSync("/output/entry.txt", "utf8");
+if (written !== line) {
+  fail("written /output/entry.txt does not match the validated line");
+}
 
 console.log(line);
 console.log(`OK: ${charCount}/${MAX_CHARS} characters, written to /output/entry.txt`);
